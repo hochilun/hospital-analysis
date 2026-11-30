@@ -23,7 +23,8 @@ import {
 } from '@/lib/perfCore';
 import { buildDoctorPerf, loadDoctorsForPeriod, linkDoctors, type DocPerf } from '@/lib/doctorPerf';
 import { getDoctors } from '@/lib/storage';
-import { TAKEOVER_START, fjuPendingWeighted } from '@/data/takeoverDoctors';
+import { TAKEOVER_START, fjuPendingWeighted, isPrevRep, PREV_REP_MONTHLY } from '@/data/takeoverDoctors';
+import { TAKEOVER_PREV_REP } from '@/data/takeoverHistory';
 import ProductGroupPanel from '@/components/ProductGroupPanel';
 import DoctorRankBoard from '@/components/DoctorRankBoard';
 
@@ -56,13 +57,15 @@ const ChartTip = ({ active, payload, label }: any) => {
 
 const TrendTip = ({ active, payload, label }: any) => {
   if (!active || !payload?.length) return null;
-  const p26 = payload.find((p: any) => p.dataKey === '2026');
+  const p26 = payload.find((p: any) => p.dataKey === '2026' && p.value != null);
+  const pRep = payload.find((p: any) => p.dataKey === '前任' && p.value != null);
   const p25 = payload.find((p: any) => p.dataKey === '2025');
   const yoy = payload[0]?.payload?.yoy;
   return (
     <div className="bg-white border border-gray-100 rounded-xl shadow-lg px-4 py-3 text-sm min-w-[160px]">
       <p className="font-semibold text-gray-700 mb-2">{label}</p>
       {p26 && <p style={{ color: '#3b82f6' }}>2026：{fmtMoney(p26.value)}</p>}
+      {pRep && <p className="text-gray-500">2026 前任：{fmtMoney(pRep.value)}（不計入）</p>}
       {p25 && <p className="text-gray-400">2025：{fmtMoney(p25.value)}</p>}
       {yoy !== null && yoy !== undefined && (
         <p className={`font-bold mt-1 ${yoy >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
@@ -334,10 +337,22 @@ export default function PerformancePage() {
   const hospPeriodRows = useMemo(() => {
     // 輔大・西園（接手醫院）就算還沒有業績也列出來，10 月以前是前任的、不算
     const hs = HOSP_ORDER.filter(h => h in TAKEOVER_START || periods.labels.some(l => (effByLabel[l]?.byHospital[h] ?? 0) > 0));
+    // 接手前的月份沒有 Mars 的業績 → 比較基準改用前任的數字（只當對照，標「vs 前任」）
+    const ymOf = (l: string) => data.find(d => d.label === l)?.month ?? '';
+    const prevRepOf = (ls: string[], h: string) => ls.reduce((s, l) => s + (isPrevRep(h, ymOf(l)) ? Math.round(PREV_REP_MONTHLY[h]?.[ymOf(l)] ?? 0) : 0), 0);
     return hs.map(h => {
-      const m = sumOf([periods.curM], h), mPrev = periods.prevM ? sumOf([periods.prevM], h) : 0;
-      const q = sumOf(periods.curQ, h), qPrev = sumOf(periods.prevQ, h);
-      return { hosp: h, m, mPrev, mPct: pct(m, mPrev), q, qPrev, qPct: pct(q, qPrev), ytd: sumOf(periods.labels, h) };
+      const m = sumOf([periods.curM], h);
+      // 本月也還在前任期間（輔大 11 月發票）→ 沒有可比的，不比
+      const mPrevRep = periods.prevM && !isPrevRep(h, ymOf(periods.curM)) ? prevRepOf([periods.prevM], h) : 0;
+      const mPrev = mPrevRep || (periods.prevM ? sumOf([periods.prevM], h) : 0);
+      const q = sumOf(periods.curQ, h);
+      const qPrevRep = prevRepOf(periods.prevQ, h);
+      const qPrev = sumOf(periods.prevQ, h) + qPrevRep;
+      const prevYtd = Object.entries(PREV_REP_MONTHLY[h] ?? {}).filter(([ym]) => ym.startsWith('2026') && isPrevRep(h, ym)).reduce((s, [, v]) => s + v, 0);
+      return {
+        hosp: h, m, mPrev, mPct: pct(m, mPrev), q, qPrev, qPct: pct(q, qPrev), ytd: sumOf(periods.labels, h),
+        vsPrevRep: mPrevRep > 0, qVsPrevRep: qPrevRep > 0, prevYtd: Math.round(prevYtd),
+      };
     }).sort((a, b) => b.m - a.m || b.q - a.q);
   }, [periods, effByLabel]);
 
@@ -382,11 +397,17 @@ export default function PerformancePage() {
     const out: Record<string, TrendRow[]> = {};
     for (const h of HOSP_ORDER) {
       out[h] = SALES_BY_YEAR['2026'].MONTHLY_REV.map(r => {
-        const v26 = eff[r.month]
-          ? Math.round(eff[r.month][h] ?? 0)
-          : Number(h26.find(x => x.month === r.month)?.[h] ?? 0);
-        const v25 = Number(h25.find(x => x.month === r.month)?.[h] ?? 0);
-        return { label: r.month, '2026': v26, '2025': v25, yoy: v25 > 0 ? Math.round(((v26 - v25) / v25) * 100) : null };
+        const mm = String(parseInt(r.month, 10)).padStart(2, '0');
+        const prev = isPrevRep(h, `2026-${mm}`);   // 接手前：前任的業績，只供對照
+        const rep = PREV_REP_MONTHLY[h];
+        const v26 = prev
+          ? Math.round(rep?.[`2026-${mm}`] ?? 0)
+          : eff[r.month]
+            ? Math.round(eff[r.month][h] ?? 0)
+            : Number(h26.find(x => x.month === r.month)?.[h] ?? 0);
+        // 接手醫院 2025 沒有 Mars 的資料，同期用前任的數字
+        const v25 = Number(h25.find(x => x.month === r.month)?.[h] ?? 0) || Math.round(rep?.[`2025-${mm}`] ?? 0);
+        return { label: r.month, '2026': v26, '2025': v25, yoy: v25 > 0 ? Math.round(((v26 - v25) / v25) * 100) : null, ...(prev && { prev: true }) };
       });
     }
     return out;
@@ -753,7 +774,10 @@ export default function PerformancePage() {
                         {isFixedMonthly(r.hosp) && <span className="text-[10px] text-gray-400 ml-1">已定案</span>}
                       </td>
                     )}
-                    <td className="py-2.5 px-3 text-right"><DeltaBadge v={pace ? pct(hospForecast(r.hosp, r.m), r.mPrev) : r.mPct} base={r.mPrev} /></td>
+                    <td className="py-2.5 px-3 text-right">
+                      <DeltaBadge v={pace ? pct(hospForecast(r.hosp, r.m), r.mPrev) : r.mPct} base={r.mPrev} />
+                      {r.vsPrevRep && <div className="text-[10px] text-gray-400 mt-0.5">vs 前任 {r.mPrev.toLocaleString('zh-TW')}</div>}
+                    </td>
                     <td className="py-2.5 px-3 text-right font-semibold text-gray-900">{r.q.toLocaleString('zh-TW')}</td>
                     {pace && (
                       <td className="py-2.5 px-3 text-right font-semibold text-blue-600">
@@ -762,8 +786,12 @@ export default function PerformancePage() {
                     )}
                     <td className="py-2.5 px-3 text-right">
                       <DeltaBadge v={pace ? pct(quarterForecast(r.hosp), r.qPrev) : r.qPct} base={r.qPrev} />
+                      {r.qVsPrevRep && <div className="text-[10px] text-gray-400 mt-0.5">vs 前任 {r.qPrev.toLocaleString('zh-TW')}</div>}
                     </td>
-                    <td className="py-2.5 pl-3 text-right text-gray-500">{r.ytd.toLocaleString('zh-TW')}</td>
+                    <td className="py-2.5 pl-3 text-right text-gray-500">
+                      {r.ytd.toLocaleString('zh-TW')}
+                      {r.prevYtd > 0 && <div className="text-[10px] text-gray-400 mt-0.5" title={`前任（${TAKEOVER_PREV_REP}）的業績，只供對照，不計入業績與獎金`}>前任 {r.prevYtd.toLocaleString('zh-TW')} 不計</div>}
+                    </td>
                     <td className="text-gray-300 text-xs text-center">{on ? '▾' : '▸'}</td>
                   </tr>
                 );
@@ -901,17 +929,21 @@ export default function PerformancePage() {
           </div>
 
           <ResponsiveContainer width="100%" height={220}>
-            <LineChart data={activeTrend} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+            <LineChart data={activeTrend.map(r => r.prev ? { ...r, '2026': null, 前任: r['2026'] } : r)} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" vertical={false} />
               <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#9ca3af' }} axisLine={false} tickLine={false} />
               <YAxis tickFormatter={fmt} tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} width={48} />
               <Tooltip content={<TrendTip />} />
               <Legend
-                formatter={(v) => v === '2026' ? `2026 ${trendHosp === ALL ? '加權業績' : trendHosp}` : '2025 同期'}
+                formatter={(v) => v === '2026' ? `2026 ${trendHosp === ALL ? '加權業績' : trendHosp}` : v === '前任' ? `前任（${TAKEOVER_PREV_REP}，不計入）` : '2025 同期'}
                 wrapperStyle={{ fontSize: 12, color: '#6b7280', paddingTop: 8 }}
               />
               <Line type="monotone" dataKey="2026" stroke={trendColor} strokeWidth={2.5} isAnimationActive={false}
                 dot={{ r: 4, fill: trendColor, strokeWidth: 0 }} activeDot={{ r: 6 }} />
+              {activeTrend.some(r => r.prev) && (
+                <Line type="monotone" dataKey="前任" stroke="#9ca3af" strokeWidth={2} isAnimationActive={false}
+                  dot={{ r: 3, fill: '#fff', stroke: '#9ca3af', strokeWidth: 1.5 }} activeDot={{ r: 5 }} />
+              )}
               <Line type="monotone" dataKey="2025" stroke="#d1d5db" strokeWidth={1.5} isAnimationActive={false}
                 strokeDasharray="5 3" dot={{ r: 3, fill: '#d1d5db', strokeWidth: 0 }} activeDot={{ r: 5 }} />
             </LineChart>
@@ -1356,7 +1388,7 @@ function HospRankBoard({ title, rows }: { title: string; rows: { name: string; r
 }
 
 // ── 逐月業績數字表（2026 vs 2025 同期 YoY）─────────────────────────────
-type TrendRow = { label: string; '2026': number; '2025': number; yoy: number | null };
+type TrendRow = { label: string; '2026': number; '2025': number; yoy: number | null; prev?: boolean };   // prev＝接手前前任的業績
 
 function MonthlyYoyTable({ rows, partialLabel, partialAsOf, barColor, scopeLabel }: {
   rows: TrendRow[]; partialLabel?: string; partialAsOf?: string; barColor?: string; scopeLabel?: string;
@@ -1364,8 +1396,11 @@ function MonthlyYoyTable({ rows, partialLabel, partialAsOf, barColor, scopeLabel
   if (!rows.length) return null;
 
   const max = Math.max(...rows.map(r => r['2026']), 1);   // 長條比例只看 2026 自身高低
-  const sum26 = rows.reduce((s, r) => s + r['2026'], 0);
-  const sum25 = rows.reduce((s, r) => s + r['2025'], 0);
+  // 前任月份只顯示、不加進累計（累計＝Mars 自己的業績）
+  const own = rows.filter(r => !r.prev);
+  const prevSum = rows.filter(r => r.prev).reduce((s, r) => s + r['2026'], 0);
+  const sum26 = own.reduce((s, r) => s + r['2026'], 0);
+  const sum25 = own.reduce((s, r) => s + r['2025'], 0);
   const sumYoy = sum25 > 0 ? Math.round(((sum26 - sum25) / sum25) * 100) : null;
 
   const diffCls = (d: number) => d > 0 ? 'text-emerald-600' : d < 0 ? 'text-rose-500' : 'text-gray-400';
@@ -1414,13 +1449,14 @@ function MonthlyYoyTable({ rows, partialLabel, partialAsOf, barColor, scopeLabel
                   <td className="py-2 pr-3 text-gray-700 font-medium whitespace-nowrap">
                     {r.label}
                     {isPartial && <span className="ml-1 text-[10px] text-amber-500 font-normal">※</span>}
+                    {r.prev && <span className="ml-1 text-[10px] px-1 rounded bg-gray-100 text-gray-500 font-normal">前任</span>}
                   </td>
                   <td className="py-2 px-3 text-right relative">
                     {/* 背景長條：一眼看出月份高低 */}
                     <span className="absolute inset-y-1 right-3 rounded"
                       style={{ width: `${(r['2026'] / max) * 100}%`, maxWidth: '100%',
                                background: (barColor ?? '#3b82f6') + '1f' }} />
-                    <span className="relative font-semibold text-gray-900">
+                    <span className={`relative ${r.prev ? 'text-gray-400' : 'font-semibold text-gray-900'}`}>
                       {r['2026'].toLocaleString('zh-TW')}
                     </span>
                   </td>
@@ -1436,7 +1472,8 @@ function MonthlyYoyTable({ rows, partialLabel, partialAsOf, barColor, scopeLabel
             })}
             <tr className="bg-gray-50/80">
               <td className="py-2.5 pr-3 font-bold text-gray-700 whitespace-nowrap">
-                累計 {rows[0].label}–{rows[rows.length - 1].label}
+                {own.length ? `累計 ${own[0].label}–${own[own.length - 1].label}` : '累計'}
+                {prevSum > 0 && <div className="text-[10px] font-normal text-gray-400">前任月份 {Math.round(prevSum).toLocaleString('zh-TW')} 不計入</div>}
               </td>
               <td className="py-2.5 px-3 text-right font-black" style={{ color: barColor ?? '#2563eb' }}>{sum26.toLocaleString('zh-TW')}</td>
               <td className="py-2.5 px-3 text-right font-medium text-gray-500">{sum25.toLocaleString('zh-TW')}</td>

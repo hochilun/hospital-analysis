@@ -18,6 +18,19 @@ export const FJU_INVOICED: Record<string, Record<string, number>> = {};
 // 接手醫院：業績從哪個「發票月」開始算 Mars 的（輔大 11 月發票＝前任 10 月使用，不算）
 export const TAKEOVER_START: Record<string, string> = { '西園醫院': '2026-11', '輔大醫院': '2026-12' };
 
+/** 這個月（YYYY-MM，發票月）在該院還是前任的業績嗎 —— 只做標示與對照，不計入 Mars 業績／獎金 */
+export const isPrevRep = (hosp: string, ym: string) => hosp in TAKEOVER_START && ym < TAKEOVER_START[hosp];
+
+// 前任各月加權業績：醫院 → 發票月 → 加權
+export const PREV_REP_MONTHLY: Record<string, Record<string, number>> = (() => {
+  const out: Record<string, Record<string, number>> = {};
+  for (const r of TAKEOVER_ROWS) {
+    const m = (out[r.hosp] ??= {});
+    m[r.month] = (m[r.month] ?? 0) + r.weighted;
+  }
+  return out;
+})();
+
 // 輔大各產品平均每單位加權業績（前任發票資料）→ 用來估算還沒開發票的使用量
 export const FJU_UNIT_W: Record<string, number> = (() => {
   const s: Record<string, [number, number]> = {};
