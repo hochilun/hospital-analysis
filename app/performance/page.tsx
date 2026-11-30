@@ -346,12 +346,14 @@ export default function PerformancePage() {
       const mPrevRep = periods.prevM && !isPrevRep(h, ymOf(periods.curM)) ? prevRepOf([periods.prevM], h) : 0;
       const mPrev = mPrevRep || (periods.prevM ? sumOf([periods.prevM], h) : 0);
       const q = sumOf(periods.curQ, h);
-      const qPrevRep = prevRepOf(periods.prevQ, h);
-      const qPrev = sumOf(periods.prevQ, h) + qPrevRep;
+      // 本季還有前任的月份（接手那一季）→ Mars 只有部分月份，跟上季整季比沒意義，不比
+      const qMixed = periods.curQ.some(l => isPrevRep(h, ymOf(l)));
+      const qPrevRep = qMixed ? 0 : prevRepOf(periods.prevQ, h);
+      const qPrev = qMixed ? 0 : sumOf(periods.prevQ, h) + qPrevRep;
       const prevYtd = Object.entries(PREV_REP_MONTHLY[h] ?? {}).filter(([ym]) => ym.startsWith('2026') && isPrevRep(h, ym)).reduce((s, [, v]) => s + v, 0);
       return {
         hosp: h, m, mPrev, mPct: pct(m, mPrev), q, qPrev, qPct: pct(q, qPrev), ytd: sumOf(periods.labels, h),
-        vsPrevRep: mPrevRep > 0, qVsPrevRep: qPrevRep > 0, prevYtd: Math.round(prevYtd),
+        vsPrevRep: mPrevRep > 0, qVsPrevRep: qPrevRep > 0, qMixed, prevYtd: Math.round(prevYtd),
       };
     }).sort((a, b) => b.m - a.m || b.q - a.q);
   }, [periods, effByLabel]);
@@ -786,6 +788,7 @@ export default function PerformancePage() {
                     )}
                     <td className="py-2.5 px-3 text-right">
                       <DeltaBadge v={pace ? pct(quarterForecast(r.hosp), r.qPrev) : r.qPct} base={r.qPrev} />
+                      {r.qMixed && <div className="text-[10px] text-gray-400 mt-0.5">接手季，不比</div>}
                       {r.qVsPrevRep && <div className="text-[10px] text-gray-400 mt-0.5">vs 前任 {r.qPrev.toLocaleString('zh-TW')}</div>}
                     </td>
                     <td className="py-2.5 pl-3 text-right text-gray-500">
