@@ -626,13 +626,12 @@ export const SHARED_PERFORMANCE: Record<string, Record<string, HospProdEntry[]>>
       { name: '宮安康 10ML', category: 'Adhesion Prevention', qty: 2, rev: 45000, weighted: 42857 },
       { name: 'IS-6', category: 'Urinary Incontinence', qty: 1, rev: 10516, weighted: 10015 },
     ],
-    '長庚土城': [ // 整院 應收 934,195 / 加權 855,900
+    '長庚土城': [ // 整院 應收 933,200 / 加權 854,952（賀邁補 1 片移到 SHARED_AUTO）
       { name: '宮安康', category: 'Adhesion Prevention', qty: 35, rev: 385000, weighted: 366667 },
       { name: '止血顆粒 3g', category: 'Hemostasis', qty: 25, rev: 355000, weighted: 304286 },
       { name: 'P-STOP-8', category: 'Urinary Incontinence', qty: 2, rev: 76400, weighted: 72762 },
       { name: '止血顆粒 1g', category: 'Hemostasis', qty: 10, rev: 72800, weighted: 69333 },
       { name: 'IS-M1', category: 'Urinary Incontinence', qty: 2, rev: 44000, weighted: 41905 },
-      { name: '賀邁補', category: 'Hernia', qty: 1, rev: 995, weighted: 948 },
     ],
   },
 };
@@ -730,6 +729,9 @@ export const SHARED_AUTO: Record<string, Record<string, HospProdEntry[]>> = {
       { name: '速巴定', category: 'Hernia', qty: 2, rev: 17865, weighted: 13611 },
       { name: '3DMAX LIGHT', category: 'Hernia', qty: 3, rev: 19428, weighted: 18503, note: '其中 1 片 10/28 發票' },
       { name: '賀邁補', category: 'Hernia', qty: 10, rev: 11500, weighted: 10952 },
+    ],
+    '長庚土城': [ // 疝氣產品一律算 Mars（2026-11-30 Mars 指示），從整院檔移過來
+      { name: '賀邁補', category: 'Hernia', qty: 1, rev: 995, weighted: 948 },
     ],
   },
 };
