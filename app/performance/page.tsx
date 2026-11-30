@@ -414,7 +414,7 @@ export default function PerformancePage() {
   }, [data, claims]);
 
   // 頂部趨勢圖顯示的序列：全部或單一醫院
-  const activeTrend = trendHosp === ALL ? trendData : (hospMonthly[trendHosp] ?? []);
+  const activeTrend: TrendRow[] = trendHosp === ALL ? trendData : (hospMonthly[trendHosp] ?? []);
   const trendColor = trendHosp === ALL ? '#3b82f6' : (HOSP_COLOR[trendHosp] ?? '#3b82f6');
 
   // 年度累積醫院排名：未納入個人明細的月份用 salesHistory，5–6月用有效業績（含共跑認領）
