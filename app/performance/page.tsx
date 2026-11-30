@@ -1179,6 +1179,22 @@ export default function PerformancePage() {
                           {isAddingThis ? '取消' : '+ 醫師'}
                         </button>
                       )}
+                      {/* 看多月時不能直接登記 → 一鍵切到這個產品最近出現的月份再開表單 */}
+                      {!isAll && !singleMonth && (() => {
+                        const l = [...periods.labels].reverse().find(x => (effByLabel[x]?.hospitalProducts[selectedHosp] ?? []).some(p => p.name === prod.name));
+                        return l && (
+                          <button
+                            onClick={() => {
+                              setSelectedMonths([l]); setEditingDoc(null); setAddingTo({ prod: prod.name });
+                              setForm({ dept: 'GYN', name: '', qty: 1, note: '' });
+                            }}
+                            className="text-xs px-3 py-1 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50 font-medium whitespace-nowrap"
+                            title={`醫師登記以月份為單位，會切到 ${l}`}
+                          >
+                            + 醫師（{l}）
+                          </button>
+                        );
+                      })()}
                     </div>
                   </div>
 
