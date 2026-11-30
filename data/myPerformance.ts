@@ -507,7 +507,7 @@ export const SHARED_PERFORMANCE: Record<string, Record<string, HospProdEntry[]>>
     '台北慈濟': [ // 整院 應收 490,902 / 加權 467,526
       { name: '宮安康', category: 'Adhesion Prevention', qty: 25, rev: 325000, weighted: 309524 },
       { name: '宮安康 10ML', category: 'Adhesion Prevention', qty: 1, rev: 22500, weighted: 21429 },
-      { name: '3DMAX LIGHT', category: 'Hernia', qty: 2, rev: 12952, weighted: 12335 },
+      { name: '3DMAX LIGHT', category: 'Hernia', qty: 3, rev: 19428, weighted: 18503, note: '其中 1 片 10/28 發票' },
       { name: '止血顆粒 3g', category: 'Hemostasis', qty: 6, rev: 88200, weighted: 84000 },
       { name: '止血顆粒 1g', category: 'Hemostasis', qty: 5, rev: 42250, weighted: 40238 },
     ],
@@ -647,7 +647,7 @@ export const SHARED_AUTO: Record<string, Record<string, HospProdEntry[]>> = {
     '台北慈濟': [ // 本人業績 應收 61,452 / 加權 58,526
       { name: '止血顆粒 1g', category: 'Hemostasis', qty: 4, rev: 33800, weighted: 32190 },
       { name: '止血顆粒 3g', category: 'Hemostasis', qty: 1, rev: 14700, weighted: 14000 },
-      { name: '3DMAX LIGHT', category: 'Hernia', qty: 2, rev: 12952, weighted: 12335 },
+      { name: '3DMAX LIGHT', category: 'Hernia', qty: 3, rev: 19428, weighted: 18503, note: '其中 1 片 10/28 發票' },
     ],
     '長庚土城': [ // 本人業績 應收 14,560 / 加權 13,867
       { name: '止血顆粒 1g', category: 'Hemostasis', qty: 2, rev: 14560, weighted: 13867 },
@@ -671,7 +671,7 @@ export const SHARED_AUTO: Record<string, Record<string, HospProdEntry[]>> = {
     '台北慈濟': [ // 本人業績 應收 115,852 / 加權 110,335
       { name: '止血顆粒 5g', category: 'Hemostasis', qty: 3, rev: 73500, weighted: 70000 },
       { name: '止血顆粒 3g', category: 'Hemostasis', qty: 2, rev: 29400, weighted: 28000 },
-      { name: '3DMAX LIGHT', category: 'Hernia', qty: 2, rev: 12952, weighted: 12335 },
+      { name: '3DMAX LIGHT', category: 'Hernia', qty: 3, rev: 19428, weighted: 18503, note: '其中 1 片 10/28 發票' },
     ],
     '長庚土城': [ // 本人業績 應收 72,884 / 加權 66,590（1008 更正檔加入速巴定 7/28）
       { name: '止血顆粒 1g', category: 'Hemostasis', qty: 7, rev: 50960, weighted: 48533 },
@@ -683,7 +683,7 @@ export const SHARED_AUTO: Record<string, Record<string, HospProdEntry[]>> = {
     '台北慈濟': [ // 本人業績 應收 106,052 / 加權 101,002
       { name: '止血顆粒 5g', category: 'Hemostasis', qty: 2, rev: 49000, weighted: 46667 },
       { name: '止血顆粒 3g', category: 'Hemostasis', qty: 3, rev: 44100, weighted: 42000 },
-      { name: '3DMAX LIGHT', category: 'Hernia', qty: 2, rev: 12952, weighted: 12335 },
+      { name: '3DMAX LIGHT', category: 'Hernia', qty: 3, rev: 19428, weighted: 18503, note: '其中 1 片 10/28 發票' },
     ],
     '長庚土城': [ // 本人業績 應收 72,440 / 加權 67,638
       { name: '止血顆粒 1g', category: 'Hemostasis', qty: 8, rev: 58240, weighted: 55467 },
@@ -721,15 +721,15 @@ export const SHARED_AUTO: Record<string, Record<string, HospProdEntry[]>> = {
   },
   // 2026-11：個人報表 `20261101-30Mars.xlsx` 的共跑列（未定案）
   // 10/13、10/28 發票放在 11 月的檔案 → 以檔案月份為準，算 11 月（Mars 2026-11-06 確認）
+  // 同產品不分列（醫師登記以產品名對應，分兩列會重複顯示）；晚到的發票寫在 note
   // 賀邁補 ×10 原本在整院檔，11/30 版改列在 Mars 個人報表 → 移到這裡，整院池不再有
   '2026-11': {
     '台北慈濟': [ // 本人業績 應收 97,911 / 加權 89,846
       { name: 'Ventralight ST', category: 'Hernia', qty: 1, rev: 25831, weighted: 24601 },
       { name: 'Ventralex ST', category: 'Hernia', qty: 2, rev: 23287, weighted: 22178, note: '10/13 發票' },
       { name: '速巴定', category: 'Hernia', qty: 2, rev: 17865, weighted: 13611 },
-      { name: '3DMAX LIGHT', category: 'Hernia', qty: 2, rev: 12952, weighted: 12335 },
+      { name: '3DMAX LIGHT', category: 'Hernia', qty: 3, rev: 19428, weighted: 18503, note: '其中 1 片 10/28 發票' },
       { name: '賀邁補', category: 'Hernia', qty: 10, rev: 11500, weighted: 10952 },
-      { name: '3DMAX LIGHT', category: 'Hernia', qty: 1, rev: 6476, weighted: 6168, note: '10/28 發票' },
     ],
   },
 };
