@@ -235,6 +235,7 @@ export const SALES_BY_YEAR: Record<string, YearSalesData> = {
       { month: '9月', rev: 630_056 },  // 9/1–9/30 整月（含共跑認領由前端動態加上）
       { month: '10月', rev: 819_543 }, // 10/1–10/31（共跑認領由前端動態加上）
       { month: '11月', rev: 1_176_931 }, // 11/1–11/30（共跑認領由前端動態加上）
+      { month: '12月', rev: 270_164 },   // 12/1–12/3
     ],
     MONTHLY_BY_HOSPITAL: [
       { month: '1月', 中心診所: 28_190,  台北醫學: 48_952,   宏恩醫療: 0,       恩主公: 134_571, 沙爾德聖: 349_352 },
@@ -248,6 +249,7 @@ export const SALES_BY_YEAR: Record<string, YearSalesData> = {
       { month: '9月', 中心診所: 49_524,   台北醫學: 151_429,  宏恩醫療: 2_560,   恩主公: 65_543,  沙爾德聖: 361_001 },
       { month: '10月', 中心診所: 100_190, 台北醫學: 133_810,  宏恩醫療: 24_381,  恩主公: 130_076, 沙爾德聖: 431_086 },
       { month: '11月', 中心診所: 63_048, 台北醫學: 182_406, 宏恩醫療: 0, 恩主公: 204_105, 沙爾德聖: 343_373, 西園醫院: 384_000 },
+      { month: '12月', 中心診所: 37_143, 台北醫學: 0, 宏恩醫療: 0, 恩主公: 35_962, 沙爾德聖: 32_488, 西園醫院: 164_571 },
     ],
     MONTHLY_BY_CATEGORY: [
       { month: '1月', Hemostasis: 42_990,  'Adhesion Prevention': 455_810, Hernia: 41_314,  'Urinary Incontinence': 20_952 },
@@ -261,6 +263,7 @@ export const SALES_BY_YEAR: Record<string, YearSalesData> = {
       { month: '9月', Hemostasis: 69_906,  'Adhesion Prevention': 360_571, Hernia: 101_579, 'Urinary Incontinence': 98_000 },
       { month: '10月', Hemostasis: 106_610, 'Adhesion Prevention': 663_810, Hernia: 49_123,  'Urinary Incontinence': 0 },
       { month: '11月', Hemostasis: 521_086, 'Adhesion Prevention': 448_952, Hernia: 197_440, 'Urinary Incontinence': 9_453 },
+      { month: '12月', Hemostasis: 181_295, 'Adhesion Prevention': 68_571, Hernia: 20_298, 'Urinary Incontinence': 0 },
     ],
   },
 };

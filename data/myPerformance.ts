@@ -494,6 +494,54 @@ export const MY_PERFORMANCE: MonthPerf[] = [
       ],
     },
   },
+  {
+    month: '2026-12',
+    label: '12月',
+    asOf: '2026-12-03',
+    revenue: 285_762,
+    weighted: 270_164,
+    byHospital: {
+      '西園醫院': 172_800,
+      '恩主公': 39_850,
+      '中心診所': 39_000,
+      '沙爾德聖': 34_112,
+    },
+    byCategory: {
+      'Hemostasis': 190_750,
+      'Adhesion Prevention': 72_000,
+      'Hernia': 23_012,
+    },
+    byProduct: [
+      { name: '止血顆粒 5g', category: 'Hemostasis', qty: 6, rev: 159_000 },
+      { name: '塞納斯', category: 'Adhesion Prevention', qty: 3, rev: 39_000 },
+      { name: '宮安康', category: 'Adhesion Prevention', qty: 3, rev: 33_000 },
+      { name: '止血顆粒 3g', category: 'Hemostasis', qty: 1, rev: 16_000 },
+      { name: '止血塗佈器', category: 'Hemostasis', qty: 6, rev: 13_800 },
+      { name: '3DMAX LIGHT', category: 'Hernia', qty: 2, rev: 13_400 },
+      { name: '速巴定', category: 'Hernia', qty: 1, rev: 8_500 },
+      { name: '止血塗佈器 38cm', category: 'Hemostasis', qty: 1, rev: 1_950 },
+      { name: '賀邁補', category: 'Hernia', qty: 1, rev: 1_112 },
+    ],
+    hospitalProducts: {
+      '西園醫院': [
+        { name: '止血顆粒 5g', category: 'Hemostasis', qty: 6, rev: 159_000 },
+        { name: '止血塗佈器', category: 'Hemostasis', qty: 6, rev: 13_800 },
+      ],
+      '恩主公': [
+        { name: '止血顆粒 3g', category: 'Hemostasis', qty: 1, rev: 16_000 },
+        { name: '3DMAX LIGHT', category: 'Hernia', qty: 2, rev: 13_400 },
+        { name: '速巴定', category: 'Hernia', qty: 1, rev: 8_500 },
+        { name: '止血塗佈器 38cm', category: 'Hemostasis', qty: 1, rev: 1_950 },
+      ],
+      '中心診所': [
+        { name: '塞納斯', category: 'Adhesion Prevention', qty: 3, rev: 39_000, note: '11/25 出貨' },
+      ],
+      '沙爾德聖': [
+        { name: '宮安康', category: 'Adhesion Prevention', qty: 3, rev: 33_000 },
+        { name: '賀邁補', category: 'Hernia', qty: 1, rev: 1_112 },
+      ],
+    },
+  },
   // 後續月份在此追加 ↓
 ];
 
