@@ -6,6 +6,8 @@
 // ⚠️ 這張表是手動維護的，錯了預估就會偏。畫面上會一起顯示「已過 X／全月 Y 工作天」，
 //    看到天數跟實際請假日曆對不上，直接改這裡就好，其他程式不用動。
 
+import { TAKEOVER_START, fjuPendingWeighted } from './takeoverDoctors';
+
 export const HOLIDAYS: readonly string[] = [
   // 2026（只列會落在平日、實際放假的日子；週末本來就不算工作天，不必列）
   '2026-01-01',  // 元旦（四）
@@ -84,3 +86,47 @@ export function monthPace(monthKey: string, asOf?: string): MonthPace | null {
 export const FIXED_MONTHLY_HOSPITALS: readonly string[] = ['台北醫學', '輔大醫院'];   // 輔大：每月約 10 號一次開上月出貨的發票
 
 export const isFixedMonthly = (hosp: string) => FIXED_MONTHLY_HOSPITALS.includes(hosp);
+
+/**
+ * 「依訂單」的醫院 —— 一個月約下兩次單、一次進一批，不能用工作天放大（12/1 一單 6 組就會被放大好幾倍）。
+ * 當月預估＝ max(已進業績, 每月預期)。西園：Arista 5g＋塗佈器每月約 15 組（2026/2–11 月 10～23 組，
+ * Mars 2026-12-04：穩定 10～20 組／月、約兩張單），每組加權約 27,429（5g 25,238＋塗佈器 2,190）。
+ */
+export const ORDER_BASED_MONTHLY: Record<string, number> = { '西園醫院': 15 * 27_429 };
+
+export const isOrderBased = (hosp: string) => hosp in ORDER_BASED_MONTHLY;
+
+const prevMonthKey = (mk: string) => {
+  const [y, m] = mk.split('-').map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+};
+
+/** 這個月一定會有業績、但還沒進檔也要算進預估的醫院（固定開帳＋依訂單；接手醫院從起算月開始） */
+export function forecastHospitals(monthKey: string, present: string[]): string[] {
+  const extra = [...FIXED_MONTHLY_HOSPITALS, ...Object.keys(ORDER_BASED_MONTHLY)]
+    .filter(h => !(h in TAKEOVER_START) || monthKey >= TAKEOVER_START[h]);
+  return [...new Set([...present, ...extra])];
+}
+
+/**
+ * 單院當月的整月估值（月還沒跑完時用）：
+ * - 固定開帳（北醫、輔大）：開了就是定案值；還沒開 → 輔大用上月使用紀錄估算，其他用上月數字
+ * - 依訂單（西園）：max(已進業績, 每月預期)
+ * - 其他（恩主公、聖保祿、中心、共跑醫院…用完就送單）：已進業績＋剩餘工作天 × 日均，
+ *   日均＝本月日均與上月日均依已過天數加權（月初幾天一張單不會被放大好幾倍，越接近月底越看本月）
+ */
+export function hospMonthEstimate(hosp: string, monthKey: string, actual: number, elapsed: number, total: number, prevActual: number): number {
+  if (isFixedMonthly(hosp)) {
+    if (actual > 0) return actual;
+    if (hosp === '輔大醫院') {
+      const w = fjuPendingWeighted(prevMonthKey(monthKey));
+      if (w > 0) return w;
+    }
+    return prevActual;
+  }
+  if (isOrderBased(hosp)) return Math.max(actual, ORDER_BASED_MONTHLY[hosp]);
+  if (elapsed <= 0 || elapsed >= total) return actual;
+  const share = elapsed / total;
+  const rate = share * (actual / elapsed) + (1 - share) * (prevActual / monthWorkdays(prevMonthKey(monthKey)));
+  return actual + rate * (total - elapsed);
+}

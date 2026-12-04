@@ -3,9 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { MY_PERFORMANCE } from '@/data/myPerformance';
-import { TAKEOVER_ROWS } from '@/data/takeoverHistory';
-import { TAKEOVER_START } from '@/data/takeoverDoctors';
-import { monthWorkdays, elapsedWorkdays, isFixedMonthly } from '@/data/workdays';
+import { monthWorkdays, elapsedWorkdays, isFixedMonthly, isOrderBased, hospMonthEstimate, forecastHospitals, ORDER_BASED_MONTHLY } from '@/data/workdays';
 import { effectiveMonth, loadClaims, type ClaimsMap } from '@/lib/perfCore';
 import { forceSync } from '@/lib/supabase';
 import { BONUS_TIERS, QUARTERS, calcBonus, nextTier, quarterOf } from '@/lib/bonus';
@@ -17,16 +15,7 @@ const pctLabel = (r: number) => `${(r * 100).toLocaleString('zh-TW', { maximumFr
 const monthNum = (mk: string) => Number(mk.slice(5, 7));
 const shortDate = (s: string) => `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}`;
 
-// 輔大・西園 11 月起由 Mars 接手：還沒有實際業績的月份，用前任最近三個完整月（8–10 月）的平均月加權業績頂著
-// 輔大月結、發票晚一個月（11 月發票＝10 月前任的使用量，不算 Mars），所以從 12 月發票才起算（TAKEOVER_START）
-const TAKEOVER_BASE_MONTHS = ['2026-08', '2026-09', '2026-10'];
-const TAKEOVER_MONTHLY: Record<string, number> = (() => {
-  const sum: Record<string, number> = {};
-  for (const r of TAKEOVER_ROWS) {
-    if (TAKEOVER_BASE_MONTHS.includes(r.month)) sum[r.hosp] = (sum[r.hosp] ?? 0) + r.weighted;
-  }
-  return Object.fromEntries(Object.entries(sum).map(([h, v]) => [h, v / TAKEOVER_BASE_MONTHS.length]));
-})();
+const prevKey = (mk: string) => { const [y, m] = mk.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; };
 
 type MonthActual = { weighted: number; byHospital: Record<string, number> };
 
@@ -41,7 +30,6 @@ function monthActual(mk: string, claims: ClaimsMap): MonthActual | null {
 export default function BonusPage() {
   const [mounted, setMounted] = useState(false);
   const [claims, setClaims] = useState<ClaimsMap>({});
-  const [withTakeover, setWithTakeover] = useState(true);
 
   // 共跑認領以雲端為準，業績頁剛改過也能馬上反映
   useEffect(() => {
@@ -59,56 +47,31 @@ export default function BonusPage() {
     const actual = actuals.reduce((s, a) => s + (a?.weighted ?? 0), 0);
     const hasData = actuals.some(Boolean);
 
-    // 本季還沒跑完 → 預估。依「季內已過工作天」把目前步調推到整季。
-    // 北醫這類月初一次開帳的醫院不能跟著天數放大：每月就是一筆，沒開到的月份用最近一個月的數字頂著。
+    // 本季還沒跑完 → 預估。已跑完的月份用實際值；當月逐院估整月（同業績頁 hospMonthEstimate）：
+    // 用完就送單的醫院照工作天放大，北醫・輔大固定月初開帳、西園依訂單，都不放大。
+    // 季內還沒開始的月份，用當月的整月估值頂著。
     let forecast: null | {
-      value: number; elapsed: number; total: number; paced: number; fixed: number; takeover: number;
+      value: number; elapsed: number; total: number; paced: number; fixed: number; order: number;
     } = null;
-    if (q === curQ) {
-      const total = keys.reduce((s, k) => s + monthWorkdays(k), 0);
-      const elapsed = keys.reduce((s, k) => {
-        if (k < latest.month) return s + monthWorkdays(k);
-        if (k === latest.month) return s + (latest.asOf ? elapsedWorkdays(k, latest.asOf) : monthWorkdays(k));
-        return s;
-      }, 0);
-      const quarterDone = elapsed >= total;
-      if (!quarterDone && elapsed > 0) {
-        let paceBase = 0;
-        const fixedHosps = new Set<string>();
-        actuals.forEach(a => {
-          if (!a) return;
-          for (const [h, v] of Object.entries(a.byHospital)) {
-            if (isFixedMonthly(h)) fixedHosps.add(h);
-            else paceBase += v;
-          }
-        });
-        const paced = paceBase * (total / elapsed);
-
-        // 固定開帳醫院：逐月取實際值，沒有就用最近一次的月數字
-        let fixed = 0;
-        for (const h of fixedHosps) {
-          let last = 0;
-          for (const mk of MY_PERFORMANCE.map(x => x.month)) {
-            const v = monthActual(mk, claims)?.byHospital[h] ?? 0;
-            if (v > 0) last = v;
-          }
-          keys.forEach((k, i) => {
-            const v = actuals[i]?.byHospital[h] ?? 0;
-            fixed += v > 0 ? v : last;
-          });
+    if (q === curQ && latest.asOf) {
+      const mk = latest.month;
+      const mTotal = monthWorkdays(mk);
+      const mElapsed = elapsedWorkdays(mk, latest.asOf);
+      if (mElapsed > 0 && mElapsed < mTotal) {
+        const cur = actuals[keys.indexOf(mk)];
+        const prev = monthActual(prevKey(mk), claims);
+        let paced = 0, fixed = 0, order = 0;
+        for (const h of forecastHospitals(mk, [...Object.keys(cur?.byHospital ?? {}), ...Object.keys(prev?.byHospital ?? {})])) {
+          const v = hospMonthEstimate(h, mk, cur?.byHospital[h] ?? 0, mElapsed, mTotal, prev?.byHospital[h] ?? 0);
+          if (isFixedMonthly(h)) fixed += v; else if (isOrderBased(h)) order += v; else paced += v;
         }
-
-        // 接手醫院：只補「還沒有資料」且在接手月以後的月份；有資料之後就由步調推估自然涵蓋
-        let takeover = 0;
-        if (withTakeover) {
-          keys.forEach((k, i) => {
-            if (actuals[i]) return;
-            for (const [h, v] of Object.entries(TAKEOVER_MONTHLY)) {
-              if (k >= (TAKEOVER_START[h] ?? '9999')) takeover += v;
-            }
-          });
-        }
-        forecast = { value: paced + fixed + takeover, elapsed, total, paced, fixed, takeover };
+        const monthEst = paced + fixed + order;
+        const done = keys.filter(k => k < mk).reduce((s, k, i) => s + (actuals[i]?.weighted ?? 0), 0);
+        const future = keys.filter(k => k > mk).length;
+        forecast = {
+          value: done + monthEst * (1 + future), elapsed: mElapsed, total: mTotal,
+          paced: paced * (1 + future), fixed: fixed * (1 + future), order: order * (1 + future),
+        };
       }
     }
 
@@ -119,7 +82,7 @@ export default function BonusPage() {
       bonus: calcBonus(basis),
       basis,
     };
-  }), [claims, curQ, latest, withTakeover]);
+  }), [claims, curQ, latest]);
 
   if (!mounted) return null;
 
@@ -166,7 +129,7 @@ export default function BonusPage() {
               {cur.forecast && <>
                 <span className="text-gray-600">預估整季</span>
                 <span className="text-right font-semibold text-blue-700">{fmtMoney(cur.forecast.value)}</span>
-                <span className="text-gray-600">季內工作天</span>
+                <span className="text-gray-600">本月工作天</span>
                 <span className="text-right text-gray-700">已過 {cur.forecast.elapsed}／{cur.forecast.total} 天</span>
               </>}
             </div>
@@ -231,18 +194,14 @@ export default function BonusPage() {
           {cur.forecast && (
             <div className="rounded-xl bg-blue-50 p-4 text-sm text-blue-900 space-y-1.5">
               <div className="font-semibold">預估怎麼算</div>
-              <div>・一般醫院：季內累積 ÷ 已過 {cur.forecast.elapsed} 工作天 × 整季 {cur.forecast.total} 天 ＝ {fmtMoney(cur.forecast.paced)}</div>
+              <div>・已結束的月份用實際業績；本月逐院估整月：</div>
+              <div className="pl-3">用完就送單（恩主公、聖保祿、中心、共跑醫院）：已進＋剩餘 {cur.forecast.total - cur.forecast.elapsed} 工作天 × 日均（本月與上月日均依已過 {cur.forecast.elapsed}／{cur.forecast.total} 天加權）＝ {fmtMoney(cur.forecast.paced)}</div>
               {cur.forecast.fixed > 0 && (
-                <div>・台北醫學（月初一次開帳，不按天數放大）：每月一筆，還沒開的月份用最近一個月頂著 ＝ {fmtMoney(cur.forecast.fixed)}</div>
+                <div className="pl-3">月初一次開帳（北醫、輔大）：開了就是定案；還沒開，輔大用上月使用紀錄估、北醫用上月數字 ＝ {fmtMoney(cur.forecast.fixed)}</div>
               )}
-              <label className="flex items-start gap-2 cursor-pointer pt-1">
-                <input type="checkbox" className="mt-1" checked={withTakeover} onChange={e => setWithTakeover(e.target.checked)} />
-                <span>
-                  加上輔大・西園（西園 11 月起、輔大 12 月發票起算——11 月發票是前任 10 月的使用量；還沒有實際業績的月份用前任 8–10 月平均：
-                  {Object.entries(TAKEOVER_MONTHLY).map(([h, v]) => `${h} ${fmtWan(v)}／月`).join('、')}）
-                  {withTakeover && cur.forecast.takeover > 0 && <> ＝ {fmtMoney(cur.forecast.takeover)}</>}
-                </span>
-              </label>
+              {cur.forecast.order > 0 && (
+                <div className="pl-3">依訂單（{Object.entries(ORDER_BASED_MONTHLY).map(([h, v]) => `${h} 每月約 ${fmtWan(v)}`).join('、')}，約 15 組）：取已進業績與每月預期較大者 ＝ {fmtMoney(cur.forecast.order)}</div>
+              )}
             </div>
           )}
         </div>

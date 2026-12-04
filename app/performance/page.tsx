@@ -13,7 +13,7 @@ import {
 } from '@/data/myPerformance';
 import { sponsorAmount } from '@/data/sponsorship';
 import { SALES_BY_YEAR } from '@/data/salesHistory';
-import { monthPace, monthWorkdays, isFixedMonthly, type MonthPace } from '@/data/workdays';
+import { monthPace, monthWorkdays, isFixedMonthly, isOrderBased, hospMonthEstimate, forecastHospitals, type MonthPace } from '@/data/workdays';
 import { pushToCloud, pullFromCloud } from '@/lib/supabase';
 import {
   loadAllDoctors, loadDoctors, saveDoctors, migrateOldDoctorKeys,
@@ -264,8 +264,8 @@ export default function PerformancePage() {
 
   const pct = (cur: number, prev: number) => (prev > 0 ? Math.round(((cur - prev) / prev) * 100) : null);
 
-  // 本月進度：月中看到的數字本來就落後整月，用「已過工作天」換算成預估整月。
-  // 預估整月 = 目前業績 ÷ 已過工作天 × 全月工作天。整月跑完的月份不預估（pace 為 null）。
+  // 本月進度：月中看到的數字本來就落後整月，用「已過工作天」換算成預估整月（逐院算法見 hospMonthEstimate）。
+  // 整月跑完的月份不預估（pace 為 null）。
   const pace: MonthPace | null = useMemo(() => {
     const m = data.find(x => x.label === periods.curM);
     return m ? monthPace(m.month, m.asOf) : null;
@@ -274,13 +274,10 @@ export default function PerformancePage() {
   // 單一醫院的整月估值。
   // 北醫這種「月初一次開帳」的醫院，當月只開一次、開完就不動，數字已經定案 ——
   // 不能跟著工作天放大。還沒開帳（本月為 0）就先用上月數字頂著，因為它一定會開。
+  // 西園這種一次進一批的「依訂單」醫院也不放大，改用每月預期組數（見 data/workdays.ts）。
   const hospForecast = (hosp: string, v: number) => {
     if (!pace) return v;
-    if (isFixedMonthly(hosp)) {
-      if (v > 0) return Math.round(v);
-      return Math.round(periods.prevM ? sumOf([periods.prevM], hosp) : 0);
-    }
-    return Math.round(v * pace.factor);
+    return Math.round(hospMonthEstimate(hosp, pace.monthKey, v, pace.elapsed, pace.total, periods.prevM ? sumOf([periods.prevM], hosp) : 0));
   };
 
   // 某月的整月估值：已結算的月份就是實際值；還沒跑完的當月才逐院換算
@@ -288,7 +285,10 @@ export default function PerformancePage() {
     const e = effByLabel[label];
     if (!e) return 0;
     if (!pace || label !== periods.curM) return Math.round(e.weighted);
-    return Object.entries(e.byHospital).reduce((sum, [h, v]) => sum + hospForecast(h, v), 0);
+    // 當月還沒進檔的固定開帳／依訂單醫院（如月初的北醫、輔大）也要估進去
+    const prevE = periods.prevM ? effByLabel[periods.prevM] : undefined;
+    return forecastHospitals(pace.monthKey, [...Object.keys(e.byHospital), ...Object.keys(prevE?.byHospital ?? {})])
+      .reduce((sum, h) => sum + hospForecast(h, e.byHospital[h] ?? 0), 0);
   };
   const forecastOf = (labels: string[]) => labels.reduce((s, l) => s + monthForecast(l), 0);
 
@@ -726,7 +726,7 @@ export default function PerformancePage() {
             {partialMonth?.label === periods.curM && (
               <span className="text-xs text-amber-600 ml-auto">
                 ※ {periods.curM}僅計至 {partialMonth.asOf}
-                {pace && `，預估整月＝目前 ÷ 已過 ${pace.elapsed} 工作天 × 全月 ${pace.total} 工作天`}
+                {pace && `，預估整月＝已進＋剩餘 ${pace.total - pace.elapsed} 工作天 × 日均（本月與上月依已過 ${pace.elapsed}／${pace.total} 天加權；北醫・輔大固定開帳、西園依訂單）`}
               </span>
             )}
           </div>
@@ -737,7 +737,7 @@ export default function PerformancePage() {
                 <th className="text-right font-medium py-2 px-3">本月 {periods.curM}</th>
                 {pace && (
                   <th className="text-right font-medium py-2 px-3 text-blue-500"
-                    title={`目前業績 ÷ 已過 ${pace.elapsed} 個工作天 × 全月 ${pace.total} 個工作天`}>
+                    title={`已進業績＋剩餘 ${pace.total - pace.elapsed} 個工作天 × 日均（本月與上月日均依已過天數加權）`}>
                     預估整月
                   </th>
                 )}
@@ -771,9 +771,12 @@ export default function PerformancePage() {
                     <td className="py-2.5 px-3 text-right font-semibold text-gray-900">{r.m.toLocaleString('zh-TW')}</td>
                     {pace && (
                       <td className="py-2.5 px-3 text-right font-semibold text-blue-600"
-                        title={isFixedMonthly(r.hosp) ? '月初一次開帳，當月數字已定案，不做工作天換算' : undefined}>
+                        title={isFixedMonthly(r.hosp)
+                          ? (r.m > 0 ? '月初一次開帳，當月數字已定案，不做工作天換算' : '月初一次開帳，還沒開：輔大用上月使用紀錄估、其他用上月數字')
+                          : isOrderBased(r.hosp) ? '一次進一批，不做工作天換算：取已進業績與每月預期組數較大者' : undefined}>
                         {hospForecast(r.hosp, r.m).toLocaleString('zh-TW')}
-                        {isFixedMonthly(r.hosp) && <span className="text-[10px] text-gray-400 ml-1">已定案</span>}
+                        {isFixedMonthly(r.hosp) && <span className="text-[10px] text-gray-400 ml-1">{r.m > 0 ? '已定案' : '待開帳'}</span>}
+                        {isOrderBased(r.hosp) && <span className="text-[10px] text-gray-400 ml-1">依訂單</span>}
                       </td>
                     )}
                     <td className="py-2.5 px-3 text-right">
