@@ -13,7 +13,11 @@ export const FJU_DOCTOR_AS_OF = '2026-11-25';
 export const FJU_MINE_FROM = '2026-11-01';
 
 // 發票月 → 產品 → 支數，等輔大業績檔進來時填，用來跟上面的使用紀錄媒合
-export const FJU_INVOICED: Record<string, Record<string, number>> = {};
+// 2026-12：輔大 115/12/02 採購單（Mars 2026-12-04 截圖）＝11 月使用。單價 3g 15,750、1g 7,875、塗佈器 14／38cm 各 2,250、
+// 3DMAX LIGHT 6,800、宮安康 12,900；塞納斯 11,400 走沛宇生物科技下單。合計應收 281,950
+export const FJU_INVOICED: Record<string, Record<string, number>> = {
+  '2026-12': { 'Arista 3g': 7, 'Arista 1g': 4, 'Arista 塗佈器': 6, '3DMAX LIGHT': 2, '宮安康': 7, '塞納斯': 2 },
+};
 
 // 接手醫院：業績從哪個「發票月」開始算 Mars 的（輔大 11 月發票＝前任 10 月使用，不算）
 export const TAKEOVER_START: Record<string, string> = { '西園醫院': '2026-11', '輔大醫院': '2026-12' };
