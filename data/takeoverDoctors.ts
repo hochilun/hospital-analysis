@@ -7,7 +7,7 @@ import { TAKEOVER_ROWS } from './takeoverHistory';
 
 export type DoctorUse = { date: string; doctor: string; product: string; qty: number; raw: string };
 
-export const FJU_DOCTOR_AS_OF = '2026-11-25';
+export const FJU_DOCTOR_AS_OF = '2026-11-30';
 
 // Mars 接手後的使用從這天算；輔大月結、發票晚一個月（11 月使用＝12 月發票）
 export const FJU_MINE_FROM = '2026-11-01';
@@ -278,4 +278,5 @@ export const FJU_DOCTOR_USES: DoctorUse[] = [
   { date: '2026-11-24', doctor: '蔡易展', product: '3DMAX LIGHT', qty: 1, raw: 'MFSZ02BL53' },
   { date: '2026-11-25', doctor: '胡皓淳', product: 'Arista 3g', qty: 1, raw: 'MTTZ03BAH3' },
   { date: '2026-11-25', doctor: '胡皓淳', product: 'Arista 塗佈器', qty: 1, raw: 'MTTZ03BA14' },
+  { date: '2026-11-30', doctor: '游皓鈞', product: 'Arista 1g', qty: 1, raw: 'MTTZ03BAH1' },
 ];
